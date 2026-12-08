@@ -621,7 +621,8 @@ export function checkFileList(entries, rules) {
   if (duplicates.length > 0) {
     problems.push('It has these files more than once:', ...duplicates.map((p) => `  ${p}`));
   }
-  if (!paths.includes('package.json')) {
+  // With rules, package.json is in rules.required
+  if (!rules && !paths.includes('package.json')) {
     problems.push('It has no package.json.');
   }
   if (rules) {

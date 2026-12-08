@@ -440,6 +440,7 @@ describe('files', () => {
     );
     assert.match(checkFileList(entries('package.json', 'a.js', 'a.js'), null).join('\n'), /more than once[^]*a.js/);
     assert.match(checkFileList(entries('a.js'), null).join('\n'), /no package.json/);
+    assert.deepEqual(checkFileList(entries('a.js'), parseFiles('*.js')), ['It is missing these files:', '  package.json']);
     assert.match(
       checkFileList([...entries('package.json'), { type: 'File', path: 'other/x' }], null).join('\n'),
       /outside package/,
