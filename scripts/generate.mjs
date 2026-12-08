@@ -23,6 +23,10 @@ export function generate(template, name) {
     if (content.split('\n').some((l) => l.trim() === DELIMITER)) {
       throw new Error(`${file} has a line with only ${DELIMITER}`);
     }
+    // GitHub Actions would read ${{ }} in a run: block as an expression
+    if (content.includes('${{')) {
+      throw new Error(`${file} has \${{, which GitHub Actions would read as an expression`);
+    }
     // Empty lines stay empty, so YAML keeps them in the block
     return content.split('\n').map((l) => (l === '' ? '' : `${indent}${l}`));
   });

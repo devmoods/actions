@@ -53,7 +53,9 @@ folder since its last tag, without the bump commits. In the Release workflow,
 
 A package that uses a bumped package through `workspace:` in `dependencies`,
 `peerDependencies` or `optionalDependencies` gets a patch bump too, since npm
-gets the exact version of the other package. Merge one bump PR before you run
+gets the exact version of the other package. A plain range, like
+`^1.2.0`, gives no bump: keep the lowest version in it right by hand. Merge
+one bump PR before you run
 Release for other packages: two open bump PRs can bump the same package.
 
 Only `x.y.z` versions work. From `0.x`, `major` goes to `1.0.0`.

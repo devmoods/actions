@@ -32,6 +32,7 @@ on:
         type: string
         default: ''
       node-version:
+        description: Node.js version
         type: string
         default: 24.x
       branch:
