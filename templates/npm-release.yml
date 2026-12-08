@@ -1,0 +1,120 @@
+name: npm release
+
+# Open a PR that bumps the versions of npm packages. When the PR is merged,
+# the npm publish workflow publishes the new versions. See README.md.
+#
+# The script is src/release.mjs, copied in by scripts/generate.mjs, so it
+# always has the same version as this file.
+
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: >-
+          Folders of the packages, like "." or "packages/*". Use the same as in
+          the npm publish workflow.
+        type: string
+        default: .
+      versioning:
+        description: fixed or independent. Use the same as in the npm publish workflow.
+        type: string
+        default: fixed
+      bump:
+        description: patch, minor or major
+        type: string
+        required: true
+      release:
+        description: >-
+          Only with versioning independent: the packages to release, like
+          "express-extras" or "config:patch express-extras". "changed" adds
+          the packages with commits since their last release. Packages that
+          use them get a patch release too.
+        type: string
+        default: ''
+      node-version:
+        type: string
+        default: 24.x
+      branch:
+        description: The branch to release from, and the base of the PR
+        type: string
+        default: main
+    secrets:
+      RELEASE_DEPLOY_KEY:
+        description: >-
+          Private SSH deploy key with write access. A push with it starts CI
+          on the PR. Pushes made with GITHUB_TOKEN do not start other
+          workflows.
+        required: true
+
+permissions: {}
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Make the release notes with GitHub
+      pull-requests: write
+    steps:
+      - name: Only release from ${{ inputs.branch }}
+        if: github.ref != format('refs/heads/{0}', inputs.branch)
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          echo "Run this workflow from $BRANCH, not $GITHUB_REF_NAME"
+          exit 1
+
+      # All history and tags, for the release notes in the PR
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Write the release script
+        run: |
+          cat > "$RUNNER_TEMP/devmoods-release.mjs" <<'DEVMOODS_RELEASE_MJS'
+          #include src/release.mjs
+          DEVMOODS_RELEASE_MJS
+
+      # Writes branch, title and body.md to $RUNNER_TEMP/release
+      - name: Bump versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGES: ${{ inputs.packages }}
+          VERSIONING: ${{ inputs.versioning }}
+          BUMP: ${{ inputs.bump }}
+          RELEASE: ${{ inputs.release }}
+        run: node "$RUNNER_TEMP/devmoods-release.mjs" bump "$RUNNER_TEMP/release"
+
+      - name: Open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.branch }}
+        run: |
+          branch=$(cat "$RUNNER_TEMP/release/branch")
+          title=$(cat "$RUNNER_TEMP/release/title")
+          body="$RUNNER_TEMP/release/body.md"
+
+          # Only this workflow writes to the branch. Force the push, so a new
+          # run works when an earlier one left the branch behind. The title
+          # starts with "Release ", which keeps this commit out of the release
+          # notes.
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -am "$title"
+          git push --force origin "$branch"
+
+          # A new run updates the PR that is already open
+          pr=$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[].number')
+          if [ -n "$pr" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" \
+              -f title="$title" -F body=@"$body" --jq .html_url
+          else
+            # Needs the repo setting "Allow GitHub Actions to create and
+            # approve pull requests"
+            gh pr create --base "$BASE" --head "$branch" --title "$title" --body-file "$body"
+          fi
