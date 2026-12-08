@@ -319,8 +319,8 @@ The logic is in [`src/release.mjs`](src/release.mjs), with tests in
 check out this private repo, so the workflows carry the script.
 
 ```sh
-node --test src/             # tests
-node scripts/generate.mjs    # write .github/workflows/npm-*.yml
+node --test 'src/*.test.mjs'  # tests
+node scripts/generate.mjs     # write .github/workflows/npm-*.yml
 ```
 
 Do not edit `.github/workflows/npm-*.yml` by hand. CI fails when they are not

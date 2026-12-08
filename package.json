@@ -5,7 +5,7 @@
   "description": "Reusable GitHub Actions workflows for devmoods projects",
   "scripts": {
     "generate": "node scripts/generate.mjs",
-    "test": "node --test src/ && node scripts/generate.mjs --check"
+    "test": "node --test 'src/*.test.mjs' && node scripts/generate.mjs --check"
   },
   "engines": {
     "node": ">=22"

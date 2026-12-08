@@ -19,7 +19,7 @@ jobs:
           node-version: 24.x
 
       - name: Test
-        run: node --test src/
+        run: node --test 'src/*.test.mjs'
 
       - name: Check that the workflows are made from the templates
         run: node scripts/generate.mjs --check
