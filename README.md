@@ -193,7 +193,6 @@ jobs:
       versioning: independent
       release: ${{ inputs.packages }}
       bump: ${{ inputs.bump }}
-      node-version: 26.x
     secrets:
       RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
 ```
@@ -210,7 +209,6 @@ jobs:
     with:
       packages: packages/@devmoods/*
       versioning: independent
-      node-version: 26.x
 ```
 
 ## Inputs
@@ -221,7 +219,7 @@ Both workflows:
 | --- | --- | --- |
 | `packages` | `.` | Folders of the packages, split by spaces, commas or new lines. A `*` matches part of a folder name, like `packages/*`, and leaves out private packages, `node_modules` and folders that start with a dot. Each package comes after the packages it uses. |
 | `versioning` | `fixed` | `fixed` or `independent`, see above. |
-| `node-version` | `24.x` | Node.js version. Its npm must be 11.5.1 or newer for trusted publishing. |
+| `node-version` | `26.x` | Node.js version. Its npm must be 11.5.1 or newer for trusted publishing. |
 | `branch` | `main` | Only release and publish from this branch. |
 
 `npm-release.yml`:
@@ -329,6 +327,7 @@ made from the templates.
 All actions are pinned to a full commit SHA, with the version in a comment.
 Update the SHA and the comment together, in `templates/`.
 
-To release a new version of the workflows, tag the commit on `main`, like
-`v1.1.0`, and move `v1` to it. Make a `v2` for changes that need the callers to
-change.
+To release a new version of the workflows, run the Tag workflow on `main`
+when CI has passed. It tags the commit, like `v1.1.0`, moves `v1` to it, and
+makes a GitHub release. The first run makes `v1.0.0`. Pick `major` (`v2`)
+for changes that need the callers to change.

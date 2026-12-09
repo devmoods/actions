@@ -48,7 +48,7 @@ on:
       node-version:
         description: Node.js version. Its npm must be 11.5.1 or newer.
         type: string
-        default: 24.x
+        default: 26.x
       pnpm-version:
         description: pnpm version, when package.json has no packageManager
         type: string

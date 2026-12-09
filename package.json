@@ -8,6 +8,6 @@
     "test": "node --test 'src/*.test.mjs' && node scripts/generate.mjs --check"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   }
 }

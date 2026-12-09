@@ -34,7 +34,7 @@ on:
       node-version:
         description: Node.js version
         type: string
-        default: 24.x
+        default: 26.x
       branch:
         description: The branch to release from, and the base of the PR
         type: string
