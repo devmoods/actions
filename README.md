@@ -256,7 +256,7 @@ Once per repo:
 4. npmjs.com → each package → Settings → Trusted publisher: the repo, the
    workflow `publish.yml` (the file in the repo, not the one here) and the
    environment `npm`. npm can only set this up for a package that exists, so
-   publish a new package once by hand first.
+   publish a new package once by hand first (see below).
 5. npmjs.com → each package → Settings → Publishing access: "Require
    two-factor authentication and disallow tokens".
 
@@ -285,6 +285,95 @@ That is fine while `main` has no branch rules (the free plan has none for
 private repos), since anyone who can push a branch can push to `main` too. If
 `main` gets rules, move the secret to an environment that only `main` can
 deploy to.
+
+### Steps 4 and 5 with the npm CLI
+
+`npm trust` needs npm 11.15.0 or newer (`npm --version`), 2FA on your npm
+account, and a login with `npm login`. A token that skips 2FA does not work.
+It asks for 2FA.
+
+```sh
+npm trust github @devmoods/fetch --repo devmoods/fetch --file publish.yml --env npm --allow-publish
+npm access set mfa=publish @devmoods/fetch  # Require 2FA and disallow tokens
+npm trust list @devmoods/fetch              # check it
+```
+
+`--file` is only the file name, not `.github/workflows/publish.yml`. Without
+`--repo`, npm reads the repo from `package.json` in the current folder.
+`--dry-run` shows what it would do.
+
+A package can only have one trusted publisher. To change it, remove the old
+one first:
+
+```sh
+npm trust list @devmoods/fetch                # shows the id
+npm trust revoke @devmoods/fetch --id <id>
+```
+
+For many packages, loop over them. `--yes` skips the question. When npm asks
+for 2FA in the browser, you can choose to skip 2FA for the next 5 minutes.
+npm says to wait 2 seconds between calls, to not hit its rate limit:
+
+```sh
+for pkg in @devmoods/config @devmoods/express-extras; do
+  npm trust github "$pkg" --repo devmoods/express-extras --file publish.yml --env npm --allow-publish --yes
+  npm access set mfa=publish "$pkg"
+  sleep 2
+done
+```
+
+### Publish a new package the first time
+
+From a clean checkout of `main`, build, and in the package folder:
+
+```sh
+npm publish --access public  # pnpm publish --access public if it has workspace: versions
+```
+
+Then make the tag for that version by hand, like `v1.0.0` or
+`@devmoods/config@1.0.0`, on the commit you published from, and set up steps
+4 and 5. Without the tag, Publish tries to tag the version itself, and stops
+if npm does not know the commit.
+
+With versioning `independent`, or for the first package in a repo, Publish
+runs and fails for the new package when it lands on `main`, since npm has no
+trusted publisher for it yet. Packages that come after it in the same run
+are not published either, and a new run fails the same way. So publish it by
+hand and tag it right after the merge, before you release other packages,
+and then run Publish again if it failed.
+
+With versioning `fixed`, the tag for the version usually exists already, so
+Publish does nothing on the merge and fails at the next release instead.
+Publish the new package by hand (no tag needed) before the next release.
+
+## Publish from GitHub, not from your machine
+
+From your machine, `npm publish` uses your npm login, which is saved in
+`~/.npmrc`. Any code that runs as you can read it: install scripts of any
+package you install, editor plugins, other tools. Worms like Shai-Hulud
+(2025) stole npm tokens like this and published bad versions of the
+packages. It is also hard to know what you publish: files that are not
+committed, an old build, or a build from another branch.
+
+With trusted publishing there is no npm token to steal. For each run,
+GitHub gives the job a short-lived OIDC token that says which repo, workflow
+file and environment it comes from. npm only swaps it for a publish token
+when all three match the trusted publisher, and that token only lasts a few
+minutes. The `npm` environment only lets `main` deploy, so the code must be
+on `main`, and required reviewers, if you set them, must approve the run.
+The version on npm then comes from a known commit (`gitHead`), and npm adds
+provenance when the repo is public.
+
+What is left to trust:
+
+- Anyone who can push to `main` can publish, after an approval if the
+  `npm` environment has required reviewers. Guard `main` and
+  `publish.yml` like an npm password.
+- Code from dependencies runs in the `build` job, so it can change `dist/`.
+  The `publish` job stops it from changing more, see below.
+- Your npm account still owns the packages. With 2FA and "disallow tokens"
+  (`mfa=publish`), a stolen login can not publish without your second
+  factor. Publish by hand only for the first version of a new package.
 
 ## What the publish job checks
 
