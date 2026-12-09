@@ -263,6 +263,29 @@ Once per repo:
 Set 1 before 4. If npm asks for the environment before it exists, publish
 fails.
 
+Each package needs `"repository"` with the URL of the repo, and the package
+folder as `directory` when it is not in the root:
+
+```json
+"repository": {
+  "type": "git",
+  "url": "https://github.com/devmoods/express-extras.git",
+  "directory": "packages/@devmoods/config"
+}
+```
+
+npm checks it when it publishes, so the workflows check it first.
+
+While this repo is private, other repos can only use its workflows when
+Settings → Actions → General → Access here is "Accessible from repositories
+in the devmoods organization".
+
+The deploy key is a repo secret, so a workflow on any branch can read it.
+That is fine while `main` has no branch rules (the free plan has none for
+private repos), since anyone who can push a branch can push to `main` too. If
+`main` gets rules, move the secret to an environment that only `main` can
+deploy to.
+
 ### Steps 4 and 5 with the npm CLI
 
 `npm trust` needs npm 11.15.0 or newer (`npm --version`), 2FA on your npm
@@ -312,28 +335,11 @@ Then make the tag for that version by hand, like `v1.0.0` or
 4 and 5. Without the tag, Publish tries to tag the version itself, and stops
 if npm does not know the commit.
 
-Each package needs `"repository"` with the URL of the repo, and the package
-folder as `directory` when it is not in the root:
-
-```json
-"repository": {
-  "type": "git",
-  "url": "https://github.com/devmoods/express-extras.git",
-  "directory": "packages/@devmoods/config"
-}
-```
-
-npm checks it when it publishes, so the workflows check it first.
-
-While this repo is private, other repos can only use its workflows when
-Settings → Actions → General → Access here is "Accessible from repositories
-in the devmoods organization".
-
-The deploy key is a repo secret, so a workflow on any branch can read it.
-That is fine while `main` has no branch rules (the free plan has none for
-private repos), since anyone who can push a branch can push to `main` too. If
-`main` gets rules, move the secret to an environment that only `main` can
-deploy to.
+When the new package lands on `main`, Publish runs and fails for it, since
+npm has no trusted publisher for it yet. Packages that come after it in the
+same run are not published either, and a new run fails the same way. So
+publish it by hand and tag it right after the merge, before you release
+other packages, and then run Publish again if it failed.
 
 ## Publish from GitHub, not from your machine
 
