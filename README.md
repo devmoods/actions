@@ -335,11 +335,16 @@ Then make the tag for that version by hand, like `v1.0.0` or
 4 and 5. Without the tag, Publish tries to tag the version itself, and stops
 if npm does not know the commit.
 
-When the new package lands on `main`, Publish runs and fails for it, since
-npm has no trusted publisher for it yet. Packages that come after it in the
-same run are not published either, and a new run fails the same way. So
-publish it by hand and tag it right after the merge, before you release
-other packages, and then run Publish again if it failed.
+With versioning `independent`, or for the first package in a repo, Publish
+runs and fails for the new package when it lands on `main`, since npm has no
+trusted publisher for it yet. Packages that come after it in the same run
+are not published either, and a new run fails the same way. So publish it by
+hand and tag it right after the merge, before you release other packages,
+and then run Publish again if it failed.
+
+With versioning `fixed`, the tag for the version usually exists already, so
+Publish does nothing on the merge and fails at the next release instead.
+Publish the new package by hand (no tag needed) before the next release.
 
 ## Publish from GitHub, not from your machine
 
