@@ -31,7 +31,7 @@ import {
   selectMissing,
   tarballName,
   updateJsonFile,
-} from './release.mjs';
+} from './release.js';
 
 const REPO = 'devmoods/example';
 const SHA = 'a'.repeat(40);

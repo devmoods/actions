@@ -400,14 +400,14 @@ package script or `.npmrc` from the repo is used.
 
 ## Work on this repo
 
-The logic is in [`src/release.mjs`](src/release.mjs), with tests in
-`src/release.test.mjs`. The workflows are made from `templates/`: the line
-`#include src/release.mjs` is replaced by the script. Other repos can not
+The logic is in [`src/release.js`](src/release.js), with tests in
+`src/release.test.js`. The workflows are made from `templates/`: the line
+`#include src/release.js` is replaced by the script. Other repos can not
 check out this private repo, so the workflows carry the script.
 
 ```sh
-node --test 'src/*.test.mjs'  # tests
-node scripts/generate.mjs     # write .github/workflows/npm-*.yml
+node --test 'src/*.test.js'  # tests
+node scripts/generate.js     # write .github/workflows/npm-*.yml
 ```
 
 Do not edit `.github/workflows/npm-*.yml` by hand. CI fails when they are not

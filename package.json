@@ -4,8 +4,8 @@
   "type": "module",
   "description": "Reusable GitHub Actions workflows for devmoods projects",
   "scripts": {
-    "generate": "node scripts/generate.mjs",
-    "test": "node --test 'src/*.test.mjs' && node scripts/generate.mjs --check"
+    "generate": "node scripts/generate.js",
+    "test": "node --test 'src/*.test.js' && node scripts/generate.js --check"
   },
   "engines": {
     "node": ">=26"

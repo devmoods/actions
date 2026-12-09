@@ -3,7 +3,7 @@ name: npm release
 # Open a PR that bumps the versions of npm packages. When the PR is merged,
 # the npm publish workflow publishes the new versions. See README.md.
 #
-# The script is src/release.mjs, copied in by scripts/generate.mjs, so it
+# The script is src/release.js, copied in by scripts/generate.js, so it
 # always has the same version as this file.
 
 on:
@@ -74,10 +74,12 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
 
+      # .mjs, not .js: $RUNNER_TEMP is outside this repo and its "type":
+      # "module". A .js file there runs by the nearest package.json, if any.
       - name: Write the release script
         run: |
           cat > "$RUNNER_TEMP/devmoods-release.mjs" <<'DEVMOODS_RELEASE_MJS'
-          #include src/release.mjs
+          #include src/release.js
           DEVMOODS_RELEASE_MJS
 
       # Writes branch, title and body.md to $RUNNER_TEMP/release

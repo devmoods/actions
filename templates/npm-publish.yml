@@ -13,8 +13,8 @@ name: npm publish
 # - release creates the tags and the GitHub releases. It runs no code from
 #   dependencies, and can not log in to npm.
 #
-# The script all jobs run is src/release.mjs, copied in by
-# scripts/generate.mjs, so it always has the same version as this file.
+# The script all jobs run is src/release.js, copied in by
+# scripts/generate.js, so it always has the same version as this file.
 
 on:
   workflow_call:
@@ -88,11 +88,13 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
 
+      # .mjs, not .js: $RUNNER_TEMP is outside this repo and its "type":
+      # "module". A .js file there runs by the nearest package.json, if any.
       - &write-script
         name: Write the release script
         run: |
           cat > "$RUNNER_TEMP/devmoods-release.mjs" <<'DEVMOODS_RELEASE_MJS'
-          #include src/release.mjs
+          #include src/release.js
           DEVMOODS_RELEASE_MJS
 
       # A version is done when it has a tag. Only pack the packages that are
@@ -188,7 +190,7 @@ jobs:
           path: ${{ runner.temp }}/packages
 
       # The build job ran code from dependencies, so check what it made
-      # before npm reads it. See checkTarballs in src/release.mjs.
+      # before npm reads it. See checkTarballs in src/release.js.
       - name: Check the packages
         if: steps.plan.outputs.missing != '[]'
         env:
