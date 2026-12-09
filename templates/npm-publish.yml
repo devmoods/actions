@@ -1,0 +1,230 @@
+name: npm publish
+
+# Publish npm packages when their version in package.json changes, and create
+# a tag and a GitHub release for each new version. See README.md.
+#
+# Three jobs, so only a few steps can log in to npm:
+# - build installs the dependencies, builds and packs the versions that are
+#   not on npm yet. It can not log in to npm.
+# - publish gets the packed packages and publishes them. It does not install
+#   or build anything. It runs in the npm environment. It does not trust what
+#   build gives it: it reads the names and versions from the commit, and
+#   checks each package before npm reads it.
+# - release creates the tags and the GitHub releases. It runs no code from
+#   dependencies, and can not log in to npm.
+#
+# The script all jobs run is src/release.mjs, copied in by
+# scripts/generate.mjs, so it always has the same version as this file.
+
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: >-
+          Folders of the packages to publish, like "." or "packages/*". A *
+          leaves out private packages.
+        type: string
+        default: .
+      versioning:
+        description: >-
+          fixed: all packages have the same version and one tag, like v1.2.3.
+          independent: each package has its own version and tag, like
+          @scope/name@1.2.3.
+        type: string
+        default: fixed
+      files:
+        description: >-
+          The files each package must have, one per line, like dist/index.js.
+          A line with * allows the files it matches (** for any folders).
+          Empty allows any files.
+        type: string
+        default: ''
+      build:
+        description: >-
+          Command that builds all packages. Empty runs the build script of
+          each package, each after the packages it uses.
+        type: string
+        default: ''
+      node-version:
+        description: Node.js version. Its npm must be 11.5.1 or newer.
+        type: string
+        default: 26.x
+      pnpm-version:
+        description: pnpm version, when package.json has no packageManager
+        type: string
+        default: ''
+      environment:
+        description: The GitHub environment npm trusts
+        type: string
+        default: npm
+      branch:
+        description: Only publish from this branch
+        type: string
+        default: main
+
+permissions: {}
+
+env:
+  PACKAGES: ${{ inputs.packages }}
+  VERSIONING: ${{ inputs.versioning }}
+  FILES: ${{ inputs.files }}
+
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', inputs.branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      pending: ${{ steps.check.outputs.pending }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Keep the token out of .git/config while dependencies install and
+          # build
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - &write-script
+        name: Write the release script
+        run: |
+          cat > "$RUNNER_TEMP/devmoods-release.mjs" <<'DEVMOODS_RELEASE_MJS'
+          #include src/release.mjs
+          DEVMOODS_RELEASE_MJS
+
+      # A version is done when it has a tag. Only pack the packages that are
+      # not on npm yet. When an earlier run published a package, but did not
+      # tag it, the release job only makes the tag and the release.
+      - name: Check which versions are new
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node "$RUNNER_TEMP/devmoods-release.mjs" check
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.check.outputs.missing != '[]' && steps.check.outputs.manager == 'pnpm'
+        with:
+          version: ${{ inputs.pnpm-version }}
+
+      - name: Install dependencies
+        if: steps.check.outputs.missing != '[]'
+        env:
+          MANAGER: ${{ steps.check.outputs.manager }}
+        run: |
+          if [ "$MANAGER" = pnpm ]; then
+            pnpm install --frozen-lockfile
+          else
+            npm ci
+          fi
+
+      # Build all packages, also the ones on npm already, since a package
+      # needs the packages it uses to build
+      - name: Build
+        if: steps.check.outputs.missing != '[]'
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          if [ -n "$BUILD" ]; then
+            bash -eo pipefail -c "$BUILD"
+          else
+            node "$RUNNER_TEMP/devmoods-release.mjs" build
+          fi
+
+      - name: Pack
+        if: steps.check.outputs.missing != '[]'
+        env:
+          MISSING: ${{ steps.check.outputs.missing }}
+        run: node "$RUNNER_TEMP/devmoods-release.mjs" pack
+
+      # Kept longer than the 30 days a run can wait for approval
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.check.outputs.missing != '[]'
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/packages/*.tgz
+          if-no-files-found: error
+          retention-days: 35
+
+  publish:
+    needs: build
+    if: needs.build.outputs.pending == 'true'
+    runs-on: ubuntu-latest
+    # Let only the branch deploy to it, in the settings of the caller repo
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write # Log in to npm with trusted publishing
+    outputs:
+      releases: ${{ steps.plan.outputs.releases }}
+    steps:
+      # The commit, to read the names and versions. Nothing from it runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - *write-script
+
+      # Check npm and the tags here too, not only in build, as "Re-run failed
+      # jobs" reuses the output of build. A new run after a failed run must
+      # not publish a package twice. A package on npm without a tag gets the
+      # tag on the commit it was published from (gitHead).
+      - name: Check what to publish
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node "$RUNNER_TEMP/devmoods-release.mjs" plan-publish
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.plan.outputs.missing != '[]'
+        with:
+          name: npm-packages
+          path: ${{ runner.temp }}/packages
+
+      # The build job ran code from dependencies, so check what it made
+      # before npm reads it. See checkTarballs in src/release.mjs.
+      - name: Check the packages
+        if: steps.plan.outputs.missing != '[]'
+        env:
+          MISSING: ${{ steps.plan.outputs.missing }}
+        run: node "$RUNNER_TEMP/devmoods-release.mjs" check-packages
+
+      # No npm token. Trusted publishing on npmjs.com allows the caller repo,
+      # the file name of the caller workflow and the environment.
+      - name: Publish to npm
+        if: steps.plan.outputs.missing != '[]'
+        env:
+          MISSING: ${{ steps.plan.outputs.missing }}
+        run: node "$RUNNER_TEMP/devmoods-release.mjs" publish
+
+  release:
+    needs: publish
+    if: needs.publish.outputs.releases != '' && needs.publish.outputs.releases != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Create the tags and the GitHub releases
+    steps:
+      # All history and tags, for the release notes
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - *write-script
+
+      - name: Create tags and GitHub releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASES: ${{ needs.publish.outputs.releases }}
+        run: node "$RUNNER_TEMP/devmoods-release.mjs" release

@@ -1,0 +1,81 @@
+name: Tag
+
+# Release a new version of the workflows: tag the commit on main, like v1.2.0,
+# move the major tag (v1) to it, and make a GitHub release. The first run
+# makes v1.0.0.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to bump. major is for changes that need the callers to change.
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+
+permissions: {}
+
+concurrency:
+  group: tag
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: read
+    steps:
+      - name: Only tag main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Run this workflow from main, not $GITHUB_REF_NAME"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check that CI passed on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=test" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions")][0].conclusion // "missing"')
+          if [ "$conclusion" != success ]; then
+            echo "CI on $GITHUB_SHA is $conclusion. Wait for it to pass, or fix it first."
+            exit 1
+          fi
+
+      - name: Tag and release
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version_tags() { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; }
+
+          done=$(git tag --points-at "$GITHUB_SHA" | version_tags)
+          if [ -n "$done" ]; then
+            echo "$GITHUB_SHA is tagged $done already"
+            exit 1
+          fi
+
+          last=$(git tag --list 'v*' --sort=-v:refname | version_tags | head -n 1)
+          if [ -z "$last" ]; then
+            next=1.0.0
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            case "$BUMP" in
+              major) next="$((major + 1)).0.0" ;;
+              minor) next="$major.$((minor + 1)).0" ;;
+              patch) next="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          major_tag="v${next%%.*}"
+
+          echo "Tagging $GITHUB_SHA as v$next and $major_tag (last was ${last:-none})"
+          git tag "v$next" "$GITHUB_SHA"
+          git tag --force "$major_tag" "$GITHUB_SHA"
+          git push origin "v$next"
+          git push --force origin "$major_tag"
+          gh release create "v$next" --verify-tag --generate-notes --title "v$next"
