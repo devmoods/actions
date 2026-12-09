@@ -75,8 +75,8 @@ test(`the README says the node-version default is ${NODE}`, () => {
   assert.match(row, new RegExp(`^\\| \`node-version\` \\| \`${NODE.replace('.', '\\.')}\` \\|`));
 });
 
-test('package.json engines asks for Node.js 26', () => {
-  assert.equal(JSON.parse(read('package.json')).engines?.node, '>=26');
+test(`package.json engines asks for Node.js ${NODE}`, () => {
+  assert.equal(JSON.parse(read('package.json')).engines?.node, `>=${NODE.replace(/\.x$/, '')}`);
 });
 
 test('no .agentctl files are committed', (t) => {
