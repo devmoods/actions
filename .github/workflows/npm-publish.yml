@@ -1,5 +1,5 @@
-# Made from templates/npm-publish.yml by scripts/generate.mjs. Do not edit: edit
-# the template or src/release.mjs, and run `node scripts/generate.mjs`.
+# Made from templates/npm-publish.yml by scripts/generate.js. Do not edit: edit
+# the template or src/release.js, and run `node scripts/generate.js`.
 
 name: npm publish
 
@@ -16,8 +16,8 @@ name: npm publish
 # - release creates the tags and the GitHub releases. It runs no code from
 #   dependencies, and can not log in to npm.
 #
-# The script all jobs run is src/release.mjs, copied in by
-# scripts/generate.mjs, so it always has the same version as this file.
+# The script all jobs run is src/release.js, copied in by
+# scripts/generate.js, so it always has the same version as this file.
 
 on:
   workflow_call:
@@ -91,13 +91,15 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
 
+      # .mjs, not .js: $RUNNER_TEMP is outside this repo and its "type":
+      # "module". A .js file there runs by the nearest package.json, if any.
       - &write-script
         name: Write the release script
         run: |
           cat > "$RUNNER_TEMP/devmoods-release.mjs" <<'DEVMOODS_RELEASE_MJS'
           // Release and publish npm packages from GitHub Actions. The reusable
           // workflows in .github/workflows have a copy of this file (see
-          // scripts/generate.mjs). Only Node.js, git, gh and npm, no dependencies, so
+          // scripts/generate.js). Only Node.js, git, gh and npm, no dependencies, so
           // it runs before any install. See README.md.
           //
           //   check            Which versions are not released yet (build job)
@@ -1605,7 +1607,7 @@ jobs:
           path: ${{ runner.temp }}/packages
 
       # The build job ran code from dependencies, so check what it made
-      # before npm reads it. See checkTarballs in src/release.mjs.
+      # before npm reads it. See checkTarballs in src/release.js.
       - name: Check the packages
         if: steps.plan.outputs.missing != '[]'
         env:

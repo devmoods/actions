@@ -1,6 +1,6 @@
 // Release and publish npm packages from GitHub Actions. The reusable
 // workflows in .github/workflows have a copy of this file (see
-// scripts/generate.mjs). Only Node.js, git, gh and npm, no dependencies, so
+// scripts/generate.js). Only Node.js, git, gh and npm, no dependencies, so
 // it runs before any install. See README.md.
 //
 //   check            Which versions are not released yet (build job)

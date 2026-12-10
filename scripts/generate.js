@@ -2,8 +2,8 @@
 // named on "#include <file>" lines copied in. The workflows run in other
 // repos, which can not check out this repo, so they carry the script.
 //
-//   node scripts/generate.mjs           write the workflows
-//   node scripts/generate.mjs --check   fail when they are not up to date
+//   node scripts/generate.js           write the workflows
+//   node scripts/generate.js --check   fail when they are not up to date
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,8 +31,8 @@ export function generate(template, name) {
     return content.split('\n').map((l) => (l === '' ? '' : `${indent}${l}`));
   });
   return [
-    `# Made from templates/${name} by scripts/generate.mjs. Do not edit: edit`,
-    '# the template or src/release.mjs, and run `node scripts/generate.mjs`.',
+    `# Made from templates/${name} by scripts/generate.js. Do not edit: edit`,
+    '# the template or src/release.js, and run `node scripts/generate.js`.',
     '',
     ...lines,
   ].join('\n');
@@ -56,6 +56,6 @@ for (const name of fs.readdirSync(path.join(root, 'templates')).sort()) {
   }
 }
 if (stale.length > 0) {
-  console.error(`Not up to date: ${stale.join(', ')}. Run node scripts/generate.mjs.`);
+  console.error(`Not up to date: ${stale.join(', ')}. Run node scripts/generate.js.`);
   process.exit(1);
 }

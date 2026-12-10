@@ -19,10 +19,10 @@ jobs:
           node-version: 26.x
 
       - name: Test
-        run: node --test 'src/*.test.mjs'
+        run: node --test 'src/*.test.js'
 
       - name: Check that the workflows are made from the templates
-        run: node scripts/generate.mjs --check
+        run: node scripts/generate.js --check
 
       - name: Lint the workflows
         run: docker run --rm -v "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
